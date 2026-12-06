@@ -130,6 +130,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const q=s=>String(s||'').toLocaleLowerCase('no').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const state={page:'overview',category:null,selected:null,search:'',priority:'Alle',cardType:'mixed',cardCat:'Alle',cardRank:'Alle',current:null,shown:false,checked:false,feedback:'',asked:0,known:0,again:0};
 const KEY='algdat_2026_flash_progress_v1';
+const cardTrail=[];
 let history={};
 try {history=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history));}catch(e){}};
@@ -193,7 +194,14 @@ if(type==='name') c={type,prompt:a.name,answers:[a.name],detail:a.problem+' '+a.
 if(type==='code') c={type,prompt:a.code,answers:[a.name],detail:a.problem,category:a.cat,source:a,key:a.id+':code'};
 if(type==='problem') c={type,prompt:a.problem,answers:[a.name],detail:a.idea,category:a.cat,source:a,key:a.id+':problem'};
 return c; }
-function nextCard(){const pool=cardPool();if(!pool.length){state.current=null;renderCards();return;}
+function rememberCard(){if(!state.current)return null;
+const snapshot={current:state.current,shown:state.shown,checked:state.checked,feedback:state.feedback,cardType:state.cardType,cardCat:state.cardCat,cardRank:state.cardRank,asked:state.asked,known:state.known,again:state.again,guess:document.getElementById('guess')?.value||''};
+cardTrail.push(snapshot);return snapshot;}
+function previousCard(){const snapshot=cardTrail.pop();if(!snapshot)return;
+if(snapshot.rating){const {key,record}=snapshot.rating;if(record)history[key]=record;else delete history[key];save();}
+const {guess,rating,...previous}=snapshot;Object.assign(state,previous);renderCards();
+const input=document.getElementById('guess');if(input)input.value=guess;}
+function nextCard({remember=true}={}){if(remember)rememberCard();const pool=cardPool();if(!pool.length){state.current=null;renderCards();return;}
 let c=makeCandidate(pool);
 // Prefer material requiring practice, but don't repeat a card immediately.
 for(let i=0;i<12;i++){
@@ -208,8 +216,8 @@ function acceptedAnswer(input,answers){const t=normalizeAnswer(input);if(!t)retu
 function reveal(){if(!state.current)return;state.shown=true;renderCards();}
 function checkAnswer(){if(!state.current)return;const inp=document.getElementById('guess');const value=(inp?.value||'').trim();if(!value){reveal();return;}const good=state.current.type==='name'?null:acceptedAnswer(value,state.current.answers);
 state.checked=true;state.shown=true;state.feedback=good===null?'Vurder egen forklaring opp mot fasiten.':good?'Navnet matcher et mulig svar. Vurder også presiseringene.':'Ikke gjenkjent automatisk. Sammenlign med fasiten og vurder selv.';renderCards();}
-function grade(ok){if(!state.current)return;const k=state.current.key,r=history[k]||{right:0,wrong:0};r[ok?'right':'wrong']++;history[k]=r;save();state.asked++;if(ok)state.known++;else state.again++;nextCard();}
-function clearProgress(){if(confirm('Slette lagret øvingsstatistikk i denne nettleseren?')){history={};save();state.asked=0;state.known=0;state.again=0;renderCards();}}
+function grade(ok){if(!state.current)return;const k=state.current.key,snapshot=rememberCard();snapshot.rating={key:k,record:history[k]?{...history[k]}:null};const r=history[k]||{right:0,wrong:0};r[ok?'right':'wrong']++;history[k]=r;save();state.asked++;if(ok)state.known++;else state.again++;nextCard({remember:false});}
+function clearProgress(){if(confirm('Slette lagret øvingsstatistikk i denne nettleseren?')){history={};cardTrail.length=0;save();state.asked=0;state.known=0;state.again=0;renderCards();}}
 function renderCards(){const app=document.getElementById('app');const c=state.current;const pool=cardPool();const types={mixed:'Tilfeldig blanding',name:'Navn → forklaring',code:'Pseudokode → navn',problem:'Problem → algoritme'};
 const seen=Object.values(history).filter(v=>(v.right||0)+(v.wrong||0)>0).length;
 const completed=Object.values(history).filter(v=>(v.right||0)>0).length;
@@ -218,6 +226,7 @@ app.innerHTML=`<section class="exercise"><div class="heading"><div><h1>Flashcard
 <select id="cardType" aria-label="Korttype">${Object.entries(types).map(([k,v])=>`<option value="${k}" ${state.cardType===k?'selected':''}>${v}</option>`).join('')}</select>
 <select id="cardCat" aria-label="Emne"><option value="Alle">Alle emner</option>${CATS.map(t=>`<option value="${t.id}" ${state.cardCat===t.id?'selected':''}>${esc(t.title)}</option>`).join('')}</select>
 <select id="cardRank" aria-label="Prioritet">${['Alle','Kjerne','Kjennskap','Støtte'].map(v=>`<option ${state.cardRank===v?'selected':''}>${v}</option>`).join('')}</select>
+<button class="btn sm" id="previousCard" ${cardTrail.length?'':'disabled'} title="Forrige kort; angrer eventuell vurdering">← Tilbake</button>
 <button class="btn sm" id="resetProgress">Nullstill statistikk</button></div>
 <div class="progressline"><span>${pool.length} oppføringer i utvalget</span><span>${completed} ulike kort kan / ${seen} forsøkt (lagret lokalt)</span></div><div class="bar"><span style="width:${seen?Math.min(100,100*completed/Math.max(seen,1)):0}%"></span></div>
 ${!c?'<div class="empty">Ingen kort med disse filtrene.</div>':`<div class="flashcard"><div class="flash-top"><span>${c.type==='name'?'NAVN → FORKLAR HVA DEN GJØR':c.type==='code'?'PSEUDOKODE → FINN NAVN':'PROBLEM → FINN ALGORITME(R)'}</span><span>${esc(catById.get(c.category)?.title||'')}</span></div>
@@ -226,20 +235,20 @@ ${c.type==='name'?`<h2>${esc(c.prompt)}</h2><p class="sub">Forklar hvilket probl
 ${!state.shown?`<input class="answerinput" id="guess" type="text" autocomplete="off" spellcheck="false" placeholder="${c.type==='name'?'Beskriv problemet og hovedideen …':'Skriv algoritmenavn (eventuelt ett av flere) …'}"><div class="actionrow"><div><button class="btn primary" id="check">${c.type==='name'?'Vis forslag til fasit':'Sjekk svar'}</button><button class="btn" id="reveal">Vis fasit</button></div><button class="btn ghost" id="skip">Hopp over →</button></div>`:
  `<div class="answer"><strong>${c.type==='name'?'Problem og hovedidé':'Mulige svar'}</strong><p>${esc(c.type==='name'?c.detail:c.answers.join(' · '))}</p>${c.type!=='name'?`<p class="small muted">${esc(c.detail)}</p>`:''}</div>${state.feedback?`<p class="feedback ${state.feedback.startsWith('Navnet')?'ok':'err'}">${esc(state.feedback)}</p>`:''}<div class="actionrow"><div><button class="btn" id="again">Øv igjen</button><button class="btn primary" id="known">Kunne dette</button></div><button class="btn ghost" id="next">Neste uten vurdering →</button></div>`}
 </div>`}
-<div class="kbd">Enter: sjekk svar · Mellomrom: vis fasit · Piltast →: neste kort (uten vurdering)</div>
+<div class="kbd">Enter: sjekk svar · Mellomrom: vis fasit · Piltast →: neste kort (uten vurdering) · Piltast ←: tilbake</div>
 <div class="statrow"><div class="stat"><strong>${state.asked}</strong><span>Vurderte kort i økten</span></div><div class="stat"><strong>${state.known}</strong><span>Kunne</span></div><div class="stat"><strong>${state.again}</strong><span>Øv igjen</span></div></div>
 <div class="notice">Kort med flere mulige løsninger viser alle akseptable svar. Automatisk navnesjekk er bare veiledende – vurder selv om du faktisk kan forklare korrekthet, forutsetninger og kjøretid.</div></section>`;
 const wire=(id,cb)=>app.querySelector('#'+id)?.addEventListener('click',cb);
-wire('check',checkAnswer);wire('reveal',reveal);wire('skip',nextCard);wire('again',()=>grade(false));wire('known',()=>grade(true));wire('next',nextCard);wire('resetProgress',clearProgress);
+wire('check',checkAnswer);wire('reveal',reveal);wire('skip',nextCard);wire('again',()=>grade(false));wire('known',()=>grade(true));wire('next',nextCard);wire('previousCard',previousCard);wire('resetProgress',clearProgress);
 app.querySelector('#guess')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();checkAnswer();}});
-app.querySelector('#cardType')?.addEventListener('change',e=>{state.cardType=e.target.value;nextCard();});
-app.querySelector('#cardCat')?.addEventListener('change',e=>{state.cardCat=e.target.value;nextCard();});
-app.querySelector('#cardRank')?.addEventListener('change',e=>{state.cardRank=e.target.value;nextCard();});
+app.querySelector('#cardType')?.addEventListener('change',e=>{rememberCard();state.cardType=e.target.value;nextCard({remember:false});});
+app.querySelector('#cardCat')?.addEventListener('change',e=>{rememberCard();state.cardCat=e.target.value;nextCard({remember:false});});
+app.querySelector('#cardRank')?.addEventListener('change',e=>{rememberCard();state.cardRank=e.target.value;nextCard({remember:false});});
 }
 function render(){document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===state.page);b.setAttribute('aria-current',b.dataset.page===state.page?'page':'false')});document.getElementById('headercount').textContent=ALG.length+' oppføringer · '+CATS.length+' emner';if(state.page==='overview')renderOverview(false);else renderCards();}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>changePage(b.dataset.page)));
 document.getElementById('brand').addEventListener('click',()=>{state.category=null;state.selected=null;changePage('overview')});
-document.addEventListener('keydown',e=>{if(state.page!=='cards')return; const el=document.activeElement; const typing=el?.tagName==='INPUT'||el?.tagName==='SELECT'; if(e.key==='ArrowRight'&&!typing){e.preventDefault();nextCard();}if(e.code==='Space'&&!typing&&!state.shown){e.preventDefault();reveal();}});
+document.addEventListener('keydown',e=>{if(state.page!=='cards')return; const el=document.activeElement; const typing=el?.tagName==='INPUT'||el?.tagName==='SELECT'; if(e.key==='ArrowRight'&&!typing){e.preventDefault();nextCard();}if(e.key==='ArrowLeft'&&!typing){e.preventDefault();previousCard();}if(e.code==='Space'&&!typing&&!state.shown){e.preventDefault();reveal();}});
 nextCard();render();
 </script>
 </body>
