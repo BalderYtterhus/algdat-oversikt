@@ -2,6 +2,10 @@
 
 En selvstendig nettside på norsk for å repetere algoritmer og datastrukturer. Bla gjennom emner, søk etter algoritmer, les pseudokode og øv med flashcards.
 
+## Bruk nettsiden på nett
+
+Åpne [algdat-oversikt.vercel.app](https://algdat-oversikt.vercel.app). Nettsiden hostes på Vercel. Push til `main` i dette GitHub-repoet publiseres automatisk.
+
 ## Kom i gang
 
 Du trenger Git for å klone repoet, en nettleser og Python 3 for den lokale serveren.
