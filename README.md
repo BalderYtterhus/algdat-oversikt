@@ -32,9 +32,9 @@ git pull --ff-only
 
 Last deretter siden på nytt i nettleseren. Hvis du vil endre nettsiden selv, kan du forke repoet først og klone din egen fork.
 
-## Gå tilbake i flashcards
+## Gå tilbake i oversikten
 
-Bruk `← Tilbake` eller venstre piltast for å gå tilbake til forrige kort. Hvis du vurderte kortet med «Kunne dette» eller «Øv igjen», angres også den vurderingen. Tidligere lagret fremgang beholdes. Du kan gå flere kort tilbake i samme økt; tilbakehistorikken tømmes ved omlasting eller nullstilling av statistikken.
+Bruk `← Tilbake` på kategori- og algoritmesidene for å gå tilbake til visningen du kom fra. Tidligere kategori, søk, prioriteringsfilter og rulleposisjon gjenopprettes. Knappene «Forrige» og «Neste» blar fortsatt mellom oppføringer; «Tilbake» følger visningshistorikken. Historikken gjelder samme sideøkt og tømmes ved omlasting.
 
 ## Lokal fremgang og personvern
 
