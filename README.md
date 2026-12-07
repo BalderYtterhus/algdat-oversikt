@@ -40,6 +40,10 @@ Bruk `← Tilbake` på kategori- og algoritmesidene for å gå tilbake til visni
 
 Flashcard-statistikk lagres i nettleserens `localStorage`, separat for hver bruker, nettleser og nettadresse. Den sendes ikke til en server og følger ikke med ved `git pull`. Bruk samme adresse og port for å beholde tilgangen til statistikken. Du kan nullstille den fra Flashcards-fanen. Sletting av nettleserdata kan også slette fremgangen.
 
+## Pseudokode og kilder
+
+CLRS-listingene følger 4. utgave med bokas parametere, indeksering og linjenummer. Pensumheftets egne algoritmer og punkter uten trykt CLRS-listing er merket med kilde og type. Se [full kildeoversikt](PSEUDOKODE_KILDER.md).
+
 ## Filstruktur og tilpasning
 
 - `index.html` inneholder hele nettsiden: innhold, stil og JavaScript.
